@@ -1,10 +1,22 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { connectDB } from './config/db.js';
 import userRouter from './routers/auth.router.js';
 import chatRouter from './routers/chat.router.js';
 import cookieParser from 'cookie-parser';
+
+import dns from "node:dns";
+
+import { connectDB } from './config/db.js';
+ 
+dns.setServers([
+  "8.8.8.8",
+  "8.8.4.4",
+  "10.194.244.179",
+  "192.168.0.1"
+]);
+
+// dns.setServers(["192.168.0.1"]);
 
 const app = express();
 app.use(cookieParser());
