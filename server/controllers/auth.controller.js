@@ -37,10 +37,12 @@ const login = async (req, res) => {
 
     const token = generateToken(user._id);
 
-    res.cookie('jwtCookies', token, {
+    res.cookie("jwtCookies", token, {
       httpOnly: true,
-      secure: false,
+      secure: true,
       sameSite: "lax",
+      domain: ".vninepik.com",
+      path: "/",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -77,16 +79,22 @@ const getMe = async (req, res) => {
 
 
 const logout = async (req, res) => {
-  res.clearCookie("jwtCookies");
+  res.clearCookie("jwtCookies", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    domain: ".vninepik.com",
+    path: "/",
+  });
   return sendNoContent(res, "Logout successfully");
 }
 
 const getallUser = async (req, res) => {
   try {
-    const allUsers = await UserModel.find({_id: { $ne: req.user._id }}).sort({ name : 1 });
-    const count = await UserModel.countDocuments({_id: { $ne: req.user._id }});
-    
-    return sendSuccess(res, "Get User Successfully", allUsers, {Total : count});
+    const allUsers = await UserModel.find({ _id: { $ne: req.user._id } }).sort({ name: 1 });
+    const count = await UserModel.countDocuments({ _id: { $ne: req.user._id } });
+
+    return sendSuccess(res, "Get User Successfully", allUsers, { Total: count });
   }
   catch (error) {
     return sendServerError(res, "Internal Server Error", error.message);

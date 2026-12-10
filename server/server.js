@@ -6,17 +6,11 @@ import chatRouter from './routers/chat.router.js';
 import cookieParser from 'cookie-parser';
 
 import dns from "node:dns";
-
 import { connectDB } from './config/db.js';
- 
-dns.setServers([
-  "8.8.8.8",
-  "8.8.4.4",
-  "10.194.244.179",
-  "192.168.0.1"
-]);
 
-// dns.setServers(["192.168.0.1"]);
+if (process.env.DNS_SERVERS) {
+  dns.setServers(process.env.DNS_SERVERS.split(","));
+}
 
 const app = express();
 app.use(cookieParser());
@@ -26,20 +20,20 @@ app.use(cors({
   credentials: true
 }))
 
+app.get("/", (req, res) => {
+  res.send("ChatApp API is running");              // just for testing on deployment
+});
 
 app.use('/api/auth', userRouter);
 app.use('/api', chatRouter);
 
 
-connectDB().then(
-  () => {
-    app.listen(process.env.PORT, () => {
-      console.log('Server is running on port', process.env.PORT);
-    });
-  }
-).catch((err) => {
-  console.log(err.message);
+app.listen(process.env.PORT || 5000, () => {
+  console.log("Server is running on port", process.env.PORT || 5000);
 });
 
-
- 
+connectDB().then(() => {
+  console.log("MongoDB Connected Successfully");
+}).catch((err) => {
+  console.error("MongoDB Connection Error:", err);
+});

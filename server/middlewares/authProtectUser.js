@@ -3,7 +3,7 @@ import UserModel from "../models/user.model.js";
 
 const authProtectUser = async (req, res, next) => {
   try {
-    const token = req.cookies?.jwtCookies;
+    let token = req.cookies?.jwtCookies;
     if(!token) token = req.headers.authorization?.replace("Bearer ", ""); 
     if(!token) return res.status(401).send({ status: false, message: "User : Access-Token not found" });
 
