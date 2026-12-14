@@ -3,10 +3,11 @@
 import { fetchallUsers, fetchConversations, fetchMessages, searchUsers, sendMessage, startConversation, userlogout } from "@/api/apiCall";
 import { setUserData } from "@/redux/features/userSlice";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { formatDate, notify } from "@/utils/helper";
 import { socket } from "@/utils/socket";
+import { ArrowLeft, Search, LogOut, Send, MessageCircle } from "lucide-react";
 
 
 
@@ -14,6 +15,9 @@ export default function ChatPage() {
 
 
   const bottomRef = useRef(null);
+  const activeConvoRef = useRef(null);
+  const instantScrollRef = useRef(false);
+
   const [conversations, setConversations] = useState([]);
 
   const [userList, setUserList] = useState([]);
@@ -60,28 +64,42 @@ export default function ChatPage() {
       else notify("Conversations load nahi hui");
     }
     setConversationsUser();
-
   }, [myId])
- 
+
+
 
   //------------------socket-------------------------------
+
+
 
   useEffect(() => {
     if (!myId) return;
 
     const onConnect = () => console.log("Socket connected:", socket.id);
     const onError = (err) => console.log("Socket error:", err.message);
+    const onReceive = (message) => {
+      if (message.conversationId !== activeConvoRef.current?._id) return;
+
+      setMessages((prev) =>
+        prev.some((m) => m._id === message._id) ? prev : [...prev, message]
+      );
+    };
 
     socket.on("connect", onConnect);
     socket.on("connect_error", onError);
+    socket.on("receiveMessage", onReceive);
     socket.connect();
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("connect_error", onError);
+      socket.off("receiveMessage", onReceive);
       socket.disconnect();
     };
   }, [myId]);
+
+
+  //------------------socket-------------------------------
 
 
   const getallfetchmessage = useCallback(async () => {
@@ -90,9 +108,13 @@ export default function ChatPage() {
       if (!activeConvo) return;
       let ignore = false;
       setMessages([]);
+
       const response = await fetchMessages(activeConvo._id);
       if (ignore) return;
-      if (response?.data?.success) setMessages(response?.data?.messages);
+      if (response?.data?.success) {
+        instantScrollRef.current = true;
+        setMessages(response.data.messages);
+      }
       else notify("Messages load nahi hue");
       return () => {
         ignore = true;
@@ -111,9 +133,18 @@ export default function ChatPage() {
 
 
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  useLayoutEffect(() => {
+    bottomRef.current?.scrollIntoView({
+      behavior: instantScrollRef.current ? "auto" : "smooth",
+    });
+    instantScrollRef.current = false;
   }, [messages]);
+
+
+
+  useEffect(() => {
+    activeConvoRef.current = activeConvo;
+  }, [activeConvo]);
 
 
 
@@ -149,217 +180,220 @@ export default function ChatPage() {
     setSearch("");
   }
 
+  function Avatar({ name, size = "h-12 w-12" }) {
+    return (
+      <div
+        className={`${size} shrink-0 rounded-full border border-gray-100 bg-white text-dark flex items-center justify-center font-semibold`}
+      >
+        {name?.[0]?.toUpperCase()}
+      </div>
+    );
+  }
 
 
   return (
-    <main className="h-screen flex bg-gray-100 overflow-hidden">
+    <main className="h-dvh flex bg-slate-100 overflow-hidden">
 
-      {/* Sidebar */}
-      <aside className="w-full md:w-80 bg-white border-r flex flex-col">
-        {/* Logged-in User */}
-        <div className="flex items-center justify-between p-4 border-b">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
+      {/* ============ Sidebar ============ */}
+      <aside
+        className={`${activeConvo ? "hidden md:flex" : "flex"} w-full md:w-[380px] lg:w-[420px] shrink-0 flex-col bg-white border-r border-slate-200`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-3 pb-3">
+          <h1 className="font-heading text-2xl font-bold text-slate-900">Chats</h1>
+          <div className="flex items-center gap-2">
+
+            <div
+              className={`h-10 w-10 shrink-0 rounded-full  bg-linear-to-r from-purple-400 to-indigo-600 text-white flex items-center justify-center font-semibold`}
+            >
               {userItem?.name?.[0]?.toUpperCase()}
             </div>
-            <span className="font-semibold">{userItem?.name}</span>
-          </div>
 
-          <button className="text-sm text-red-500 hover:underline" onClick={handleLogout}>
-            Logout
-          </button>
+            <button
+              onClick={handleLogout}
+              className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-500"
+              aria-label="Logout"
+              title="Logout"
+            >
+              <LogOut size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Search */}
-        <div className="p-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setUserList([]);
-            }}
-            placeholder="Search users to start a chat..."
-            className="w-full bg-gray-100 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <div className="px-4 pb-3">
+          <div className="relative">
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setUserList([]);
+              }}
+              placeholder="Search या नई chat शुरू करो"
+              className="w-full rounded-full bg-slate-100 py-2.5 pl-11 pr-4 text-base md:text-sm outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
         </div>
 
+        {/* List */}
+        <ul className="flex-1 overflow-y-auto px-2 pb-2">
+          {isSearching ? (
+            <>
+              {userList.map((user) => (
+                <li
+                  key={user._id}
+                  onClick={() => handleStartChat(user)}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-slate-50"
+                >
+                  <Avatar name={user?.name} />
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold capitalize text-slate-900">{user.name}</span>
+                    <span className="block truncate text-sm text-slate-500">{user.email}</span>
+                  </div>
+                </li>
+              ))}
+              {userList.length === 0 && (
+                <p className="mt-8 text-center text-sm text-slate-400">कोई user नहीं मिला</p>
+              )}
+            </>
+          ) : (
+            <>
+              {conversations.map((c) => {
+                const other = getOther(c);
+                const last = c.lastMessage;
+                const lastSenderId = last?.sender?._id ?? last?.sender;
+                const sentByMe = last && String(lastSenderId) === String(myId);
+                const active = c._id === activeConvo?._id;
 
-
-        {/*search के दौरान users, वरना conversations --------------------------------------------------------*/}
-        <ul className="flex-1 overflow-y-auto">
-          {
-            isSearching ?
-              (
-                <>
-                  {
-                    userList.map((user) => (
-                      <li
-                        key={user._id}
-                        onClick={() => handleStartChat(user)}
-                        className="flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50"
-                      >
-                        <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                          {user?.name?.[0]?.toUpperCase()}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <span className="font-semibold truncate block">{user.name}</span>
-                          <span className="text-sm text-gray-500 truncate block">{user.email}</span>
-                        </div>
-                      </li>
-                    ))
-                  }
-                  {
-                    userList.length === 0 && (
-                      <p className="text-center text-sm text-gray-400 mt-6">Koi search user nahi mila</p>
-                    )
-                  }
-                </>
-              )
-              :
-              (
-                <>
-                  {
-                    conversations.map((c) => {
-
-                      const other_Conversation_user = getOther(c)
-
-                      return (
-                        <li
-                          key={c._id}
-                          onClick={() => setActiveConvo(c)}
-                          className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50 ${c._id === activeConvo?._id ? "bg-blue-50" : ""
-                            }`}
-                        >
-                          <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                            {other_Conversation_user?.name?.[0].toUpperCase()}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex justify-between">
-                              <span className="font-semibold truncate">{other_Conversation_user?.name}</span>
-                              {c.lastMessage && (
-                                <span className="text-xs text-gray-400">
-                                  {formatDate(c.lastMessage.createdAt)}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-sm text-gray-500 truncate block">
-                              {c.lastMessage?.text}
-                            </span>
-                          </div>
-                        </li>
-                      );
-
-                    })
-                  }
-                  {
-                    conversations.length === 0 && (
-                      <p className="text-center text-sm text-gray-400 mt-6 px-4">
-                        Abhi koi chat nahi. Upar search karke kisi se baat shuru karo 👆
+                return (
+                  <li
+                    key={c._id}
+                    onClick={() => setActiveConvo(c)}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 transition-colors ${active ? "bg-blue-50" : "hover:bg-slate-50"
+                      }`}
+                  >
+                    <Avatar name={other?.name} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate font-semibold capitalize text-slate-900">{other?.name}</span>
+                        {last && (
+                          <span className="shrink-0 text-xs text-slate-400">{formatDate(last.createdAt)}</span>
+                        )}
+                      </div>
+                      <p className="truncate text-sm text-slate-500">
+                        {sentByMe && <span className="text-slate-400">You: </span>}
+                        {last?.text}
                       </p>
-                    )
-                  }
-                </>
-              )
-          }
-
-
+                    </div>
+                  </li>
+                );
+              })}
+              {conversations.length === 0 && (
+                <p className="mt-8 px-4 text-center text-sm text-slate-400">
+                  अभी कोई chat नहीं। ऊपर search करके किसी से बात शुरू करो 👆
+                </p>
+              )}
+            </>
+          )}
         </ul>
+
+        <div className="text-center text-[14px] text-gray-400 py-4">vesron 1.0</div>
       </aside>
 
-      {/* Chat Window */}
-      <section className="hidden md:flex flex-1 flex-col">
-
-        {
-          !activeConvo ?
-
-            (
-              <div className="flex-1 flex items-center justify-center text-gray-400">
-                Chat chuniye ya search karke nayi shuru kijiye 💬
+      {/* ============ Chat window ============ */}
+      <section className={`${activeConvo ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        {!activeConvo ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-linear-to-br from-blue-100 to-indigo-100">
+              <MessageCircle size={44} className="text-blue-600" />
+            </div>
+            <h2 className="font-heading text-2xl font-semibold text-slate-800">अपनी chats यहाँ दिखेंगी</h2>
+            <p className="max-w-sm text-slate-500">
+              बाईं तरफ़ से कोई chat चुनो, या search करके किसी नए दोस्त से बात शुरू करो।
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-3 md:px-5">
+              <button
+                onClick={() => setActiveConvo(null)}
+                className="rounded-full p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+                aria-label="Back"
+              >
+                <ArrowLeft size={22} />
+              </button>
+              <div
+                className={`h-10 w-10 shrink-0 rounded-full  bg-linear-to-r from-gray-700 to-gray-800 text-white flex items-center justify-center font-semibold`}
+              >
+                {other_Conversation_User?.name?.[0]?.toUpperCase()}
               </div>
-            ) :
-            (
-              <>
+              <div className="min-w-0">
+                <h2 className="truncate font-heading font-semibold capitalize text-slate-900">
+                  {other_Conversation_User?.name}
+                </h2>
+                <p className="truncate text-xs text-slate-500">{other_Conversation_User?.email}</p>
+              </div>
+            </header>
 
-                {/* Chat Header */}
-                <header className="flex items-center gap-3 p-4 bg-white border-b">
-                  <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                    {other_Conversation_User?.name?.[0]?.toUpperCase()}
+            {/* Messages */}
+            <div className="flex flex-1 flex-col gap-2 overflow-y-auto bg-slate-50 px-4 py-4 md:px-8">
+              {messages.length === 0 && (
+                <p className="mx-auto mt-6 rounded-full bg-white px-4 py-1.5 text-sm text-slate-500 shadow-sm">
+                  अभी कोई message नहीं, पहला message भेजो 👋
+                </p>
+              )}
+
+              {messages.map((m) => {
+                const mine = m.sender._id.includes(myId);
+                return (
+                  <div key={m._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                    <div
+                      className={`max-w-[80%] break-words rounded-2xl px-3.5 py-2 shadow-sm md:max-w-md lg:max-w-lg ${mine
+                        ? "rounded-br-md   bg-linear-to-r from-purple-400 to-indigo-600 text-white"
+                        : "rounded-bl-md bg-white text-slate-800"
+                        }`}
+                    >
+                      <p>{m.text}</p>
+                      <span
+                        className={`mt-1 block text-right text-[12px] ${mine ? "text-blue-100" : "text-slate-400"
+                          }`}
+                      >
+                        {formatDate(m.createdAt)}
+                      </span>
+                    </div>
                   </div>
+                );
+              })}
+              <div ref={bottomRef} />
+            </div>
 
-                  <div>
-                    <h2 className="font-semibold">{other_Conversation_User?.name}</h2>
-                    <p className="text-xs text-gray-500">
-                      {other_Conversation_User?.email}
-                    </p>
-                  </div>
-                </header>
-
-                {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-                  {
-                    messages.length === 0 &&
-                    (
-                      <p className="text-center text-sm text-gray-400 mt-6">
-                        Abhi koi message nahi, pehla message bhejo 👋
-                      </p>
-                    )
-                  }
-
-                  {
-                    messages.map((m) => {
-                      const mine = m.sender._id.includes(myId)
-                      return (
-                        <div key={m._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                          <div
-                            className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl ${mine
-                              ? "bg-blue-600 text-white rounded-br-none"
-                              : "bg-white text-gray-800 rounded-bl-none shadow"
-                              }`}
-                          >
-                            <p>{m.text}</p>
-                            <span
-                              className={`block text-[10px] mt-1 text-right ${mine ? "text-blue-100" : "text-gray-400"
-                                }`}
-                            >
-                              {formatDate(m.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })
-                  }
-                  <div ref={bottomRef} />
-                </div >
-
-                {/* Message Input */}
-                <form className="flex items-center gap-2 p-3 bg-white border-t"
-                  onSubmit={(e) => handleSend(e)}
-                >
-                  <input
-                    type="text"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="Type a message..."
-                    className="flex-1 bg-gray-100 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <button
-                    type="submit"
-                    className="bg-blue-600 hover:bg-blue-700 text-white rounded-full px-5 py-2 font-semibold"
-                  >
-                    Send
-                  </button>
-                </form>
-
-              </>
-            )
-        }
-
-
+            {/* Input */}
+            <form
+              className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
+              onSubmit={(e) => handleSend(e)}
+            >
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Message लिखो..."
+                className="min-w-0 flex-1 rounded-full bg-slate-100 px-5 py-3 text-base md:text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                type="submit"
+                disabled={!text.trim()}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-900 text-white transition-colors hover:bg-gray-800 disabled:opacity-40"
+                aria-label="Send"
+              >
+                <Send size={20} />
+              </button>
+            </form>
+          </>
+        )}
       </section>
-
     </main>
-
   );
 }
