@@ -1,15 +1,15 @@
 import { Router } from "express";
-import { authProtectUser } from "../middlewares/authProtectUser.js";
+import { userAuth } from "../middlewares/userAuth.js";
 import { register, login, getMe, logout, getallUser } from "../controllers/auth.controller.js";
 
 const userRouter = Router();
 
 userRouter.post("/register", register);      //  api/auth/register
 userRouter.post("/login", login);
-userRouter.get("/me", authProtectUser, getMe);
+userRouter.get("/me", userAuth, getMe);
 
 userRouter.post("/logout", logout);
-userRouter.get("/allUser", authProtectUser, getallUser)
+userRouter.get("/allUser", userAuth, getallUser)
 
  
 export default userRouter;

@@ -39,10 +39,8 @@ const login = async (req, res) => {
 
     res.cookie("jwtCookies", token, {
       httpOnly: true,
-      secure: true,
+      secure: false,
       sameSite: "lax",
-      domain: ".vninepik.com",
-      path: "/",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -58,16 +56,7 @@ const login = async (req, res) => {
   }
 };
 
-// const getMe = async (req, res) => {
-//   try {
-//     const user = req.user;
-//     console.log(user);
-//     if (!user) return sendNotFound(res, "User not found");
-//     return sendSuccess(res, "Get User Successfully", user);
-//   } catch (error) {
-//     return sendServerError(res, "Internal Server Error", error.message);
-//   }
-// }
+ 
 
 const getMe = async (req, res) => {
   res.status(200).json({
@@ -81,10 +70,8 @@ const getMe = async (req, res) => {
 const logout = async (req, res) => {
   res.clearCookie("jwtCookies", {
     httpOnly: true,
-    secure: true,
+    secure: false,
     sameSite: "lax",
-    domain: ".vninepik.com",
-    path: "/",
   });
   return sendNoContent(res, "Logout successfully");
 }

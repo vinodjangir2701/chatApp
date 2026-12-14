@@ -30,7 +30,7 @@ const accessConversation = async (req, res) => {
   try {
     const { userId } = req.body;
 
-     
+
 
     if (!mongoose.isValidObjectId(userId)) {
       return res.status(400).json({ success: false, message: "Valid userId do" });
@@ -42,10 +42,10 @@ const accessConversation = async (req, res) => {
     }).populate("participants", "name email avatar");
 
     if (!conversation) {
-      conversation = await ConversationModel.create({participants: [req.user._id, userId]}) 
+      conversation = await ConversationModel.create({ participants: [req.user._id, userId] })
       await conversation.save();
     }
-    
+
     conversation = await conversation.populate("participants", "name email avatar");
 
     res.json({ success: true, conversation });
@@ -53,7 +53,6 @@ const accessConversation = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-
 
 const getConversation = async (req, res) => {
   try {
@@ -69,9 +68,6 @@ const getConversation = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
-
-
-
 
 // GET /api/messages/:conversationId
 const getMessages = async (req, res) => {
@@ -108,6 +104,15 @@ const sendMessage = async (req, res) => {
 
     conversation.lastMessage = message._id;
     await conversation.save();
+    await message.populate("sender", "name email avatar");
+
+
+    const io = req.app.get("io");
+    conversation.participants.forEach((participantId) => {
+      io.to(participantId.toString()).emit("receiveMessage", message);
+    });
+
+
 
     res.status(201).json({ success: true, message });
   } catch (err) {

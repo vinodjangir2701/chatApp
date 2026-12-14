@@ -15,6 +15,7 @@ export default function LoginPage() {
       password: e.target.password.value,
     };
 
+    
     axiosClient.post("api/auth/login", payload).then(
       (res) => {
         notify(res.data.message, res.data.success);
@@ -24,7 +25,7 @@ export default function LoginPage() {
           router.refresh();
         }
       }).catch((err) => {
-        notify(err.response.data.message || 'something went wrong', false);
+        notify(err.response?.data.message || 'front-api-call not responding', false);
       })
   }
 

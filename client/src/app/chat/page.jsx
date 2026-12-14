@@ -5,7 +5,9 @@ import { setUserData } from "@/redux/features/userSlice";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { formatDate, notify } from "@/utils/helper"
+import { formatDate, notify } from "@/utils/helper";
+import { socket } from "@/utils/socket";
+
 
 
 export default function ChatPage() {
@@ -14,7 +16,6 @@ export default function ChatPage() {
   const bottomRef = useRef(null);
   const [conversations, setConversations] = useState([]);
 
-  console.log('pre-conversations', conversations)
   const [userList, setUserList] = useState([]);
   const [activeConvo, setActiveConvo] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -61,6 +62,26 @@ export default function ChatPage() {
     setConversationsUser();
 
   }, [myId])
+ 
+
+  //------------------socket-------------------------------
+
+  useEffect(() => {
+    if (!myId) return;
+
+    const onConnect = () => console.log("Socket connected:", socket.id);
+    const onError = (err) => console.log("Socket error:", err.message);
+
+    socket.on("connect", onConnect);
+    socket.on("connect_error", onError);
+    socket.connect();
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("connect_error", onError);
+      socket.disconnect();
+    };
+  }, [myId]);
 
 
   const getallfetchmessage = useCallback(async () => {
@@ -72,7 +93,7 @@ export default function ChatPage() {
       const response = await fetchMessages(activeConvo._id);
       if (ignore) return;
       if (response?.data?.success) setMessages(response?.data?.messages);
-      else toast.error("Messages load nahi hue");
+      else notify("Messages load nahi hue");
       return () => {
         ignore = true;
       };
@@ -118,7 +139,7 @@ export default function ChatPage() {
   const handleStartChat = async (user) => {
     const response = await startConversation(user._id);
     if (!response.data?.success) return notify("Chat start nahi hui");
- 
+
 
     const convo = response.data?.conversation;
     setConversations((prev) =>
