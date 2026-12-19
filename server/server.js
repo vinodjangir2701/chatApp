@@ -25,7 +25,7 @@ if (process.env.DNS_SERVERS) {
 
 
 const app = express();
-app.use(helmet())  
+app.use(helmet())
 app.use(cookieParser());
 app.use(express.json());
 app.use(cors({
@@ -44,7 +44,7 @@ app.use('/api', chatRouter);
 // -------------------------------------------------------------------------------
 
 const server = http.createServer(app)
-const io = new Server(server, { cors: {origin: process.env.CLIENT_URL, credentials: true}});
+const io = new Server(server, { cors: { origin: process.env.CLIENT_URL, credentials: true } });
 
 app.set("io", io);
 io.use(socketAuth);
@@ -59,17 +59,24 @@ io.on("connection", (socket) => {
   socket.emit('onlineUsersList', [...onlineUsersList.keys()])
   socket.broadcast.emit('userOnline', userId);
 
+  socket.on("typing", ({ to, conversationId }) => {
+    io.to(to).emit("typing", { conversationId });
+  });
+  socket.on("stopTyping", ({ to, conversationId }) => {
+    io.to(to).emit("stopTyping", { conversationId });
+  });
+
 
   socket.on("disconnect", (reason) => {
-    const count = (onlineUsersList.get(userId) || 1) -1;
-    if(count < 0) {
+    const count = (onlineUsersList.get(userId) || 1) - 1;
+    if (count <= 0) {
       onlineUsersList.delete(userId)
       io.emit("userOffline", userId)
-    }else{
+    } else {
       onlineUsersList.set(userId, count);
     }
   });
-  
+
 });
 
 server.listen(process.env.PORT || 5000, () => {

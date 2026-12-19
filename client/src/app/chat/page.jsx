@@ -18,6 +18,9 @@ export default function ChatPage() {
   const activeConvoRef = useRef(null);                    ////  Most Important Part *****
   const instantScrollRef = useRef(false);
 
+  const typingTimer = useRef(null)
+  const typingConvos = useState([])
+
 
   const [onlineUsersList, setOnlineUsersList] = useState([]);
   const [conversations, setConversations] = useState([]);
@@ -85,16 +88,36 @@ export default function ChatPage() {
     const onError = (err) => console.log("Socket error:", err.message);
 
     const onReceive = (message) => {
+
+      setConversations((prev) => {
+        const idx = prev.findIndex((c) => c._id === message.conversationId);
+        if (idx === -1) return prev;
+        const updated = { ...prev[idx], lastMessage: message };
+        return [updated, ...prev.filter((_, i) => i !== idx)];
+      });
+
+
       if (message.conversationId !== activeConvoRef.current?._id) return;             ////  ********** Most Most Most *************  ///
 
       setMessages((prev) =>
         prev.some((m) => m._id === message._id) ? prev : [...prev, message]
       );
+
     };
 
     const onOnlineUsers = (ids) => setOnlineUsersList(ids);
     const onUserOnline = (id) => setOnlineUsersList((ids) => ids.includes(id) ? ids : [...ids, id]);
     const onUserOffline = (id) => setOnlineUsersList((ids) => ids.filter((ids) => ids !== id))
+
+
+    const onTyping = ({ conversationId }) =>
+      setTypingConvos((p) => p.includes(conversationId) ? p : [...p, conversationId]);
+    const onStopTyping = ({ conversationId }) =>
+      setTypingConvos((p) => p.filter((id) => id !== conversationId));
+
+    socket.on("typing", onTyping);
+    socket.on("stopTyping", onStopTyping);
+
 
     socket.on("connect", onConnect);
     socket.on("connect_error", onError);
@@ -113,6 +136,11 @@ export default function ChatPage() {
       socket.off("onlineUsersList", onOnlineUsers);
       socket.off("userOnline", onUserOnline);
       socket.off("userOffline", onUserOffline);
+
+      // cleanup में:
+      socket.off("typing", onTyping);
+      socket.off("stopTyping", onStopTyping);
+
       socket.disconnect();
     };
   }, [myId]);                                                                        //// ye effect kvl myId time hi chelga bad logout pr disconnect hoga 
@@ -211,16 +239,17 @@ export default function ChatPage() {
     setSearch("");
   }
 
+  const handleTyping = (e) => {
+    setText(e.target.value);
+    const data = { to: other_Conversation_User._id, conversationId: activeConvo._id };
 
-  // function Avatar({ name, size = "h-12 w-12" }) {
-  //   return (
-  //     <div
-  //       className={`${size} shrink-0 rounded-full border border-gray-100 bg-white text-dark flex items-center justify-center font-semibold`}
-  //     >
-  //       {name?.[0]?.toUpperCase()}
-  //     </div>
-  //   );
-  // }
+    socket.emit("typing", data);
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => socket.emit("stopTyping", data), 1500);
+  };
+
+
+
 
   const isOnline = onlineUsersList.includes(other_Conversation_User?._id);
 
@@ -298,7 +327,7 @@ export default function ChatPage() {
                       onClick={() => handleStartChat(user)}
                       className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-slate-50"
                     >
-                      <Avatar name={user?.name} online={isOnline}/>
+                      <Avatar name={user?.name} online={onlineUsersList.includes(user._id)} />
                       <div className="min-w-0 flex-1">
                         <span className="block truncate font-semibold capitalize text-slate-900">{user.name}</span>
                         <span className="block truncate text-sm text-slate-500">{user.email}</span>
@@ -327,7 +356,7 @@ export default function ChatPage() {
                         className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 transition-colors ${active ? "bg-blue-50" : "hover:bg-slate-50"
                           }`}
                       >
-                        <Avatar name={other?.name} online={isOnline}/>
+                        <Avatar name={other?.name} online={onlineUsersList.includes(other?._id)} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="truncate font-semibold capitalize text-slate-900">{other?.name}</span>
@@ -383,17 +412,27 @@ export default function ChatPage() {
                   >
                     <ArrowLeft size={22} />
                   </button>
+
                   <div
                     className={`h-10 w-10 shrink-0 rounded-full  bg-linear-to-r from-gray-700 to-gray-800 text-white flex items-center justify-center font-semibold`}
                   >
                     {other_Conversation_User?.name?.[0]?.toUpperCase()}
                   </div>
+
                   <div className="min-w-0">
-                    <h2 className="truncate font-heading font-semibold capitalize text-slate-900">
+                    <h2 className="truncate font-heading leading-4 font-semibold capitalize text-slate-900 mb-1.5">
                       {other_Conversation_User?.name}
                     </h2>
-                    <p className="truncate text-xs text-slate-500">{other_Conversation_User?.email}</p>
+
+                    <p className="flex items-center gap-1.5 text-[14px] rounded-full leading-0 px-1 py-1 bg-green-50">
+                      <span
+                        className={`h-2 w-2 rounded-full ${isOnline ? "bg-green-500" : "bg-slate-300"}`}
+                      />
+                      {typingConvos.includes(activeConvo._id) ? "typing..." : isOnline ? "Online" : "Offline"}
+
+                    </p>
                   </div>
+
                 </header>
 
                 {/* Messages */}
