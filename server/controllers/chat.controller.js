@@ -30,8 +30,6 @@ const accessConversation = async (req, res) => {
   try {
     const { userId } = req.body;
 
-
-
     if (!mongoose.isValidObjectId(userId)) {
       return res.status(400).json({ success: false, message: "Valid userId do" });
     }
@@ -106,12 +104,14 @@ const sendMessage = async (req, res) => {
     await conversation.save();
     await message.populate("sender", "name email avatar");
 
-
-    const io = req.app.get("io");
+    // ---------------------------------------------------------------------------------------------------------------------
+    
+    const io = req.app.get("io");                                         // io  = socket server ka vraible name
     conversation.participants.forEach((participantId) => {
       io.to(participantId.toString()).emit("receiveMessage", message);
     });
-
+    
+    // ---------------------------------------------------------------------------------------------------------------------
 
 
     res.status(201).json({ success: true, message });

@@ -4,10 +4,11 @@ import UserModel from "../models/user.model.js";
 
 const socketAuth = async (socket, next) => {
   try {
-    const rawCookie = socket.handshake.headers.cookie;
-    if (!rawCookie) return next(new Error("No cookie"));
 
-    const { jwtCookies } = parseCookie(rawCookie);
+    const token = socket.handshake.headers.cookie;
+    if (!token) return next(new Error("No cookie"));
+
+    const { jwtCookies } = parseCookie(token);
     if (!jwtCookies) return next(new Error("No token"));
 
     const decode = jwt.verify(jwtCookies, process.env.JWT_SECRET);

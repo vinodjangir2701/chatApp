@@ -39,10 +39,9 @@ const login = async (req, res) => {
 
     res.cookie("jwtCookies", token, {
       httpOnly: true,
-      secure: true,
+      secure: false,
       sameSite: "lax",
-      domain: ".vninepik.com",
-      path: "/",
+       
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -72,9 +71,8 @@ const getMe = async (req, res) => {
 const logout = async (req, res) => {
   res.clearCookie("jwtCookies", {
     httpOnly: true,
-    secure: true,
-    domain: ".vninepik.com",
-    path: "/",
+    secure: false,
+     
     sameSite: "lax",
   });
   return sendNoContent(res, "Logout successfully");

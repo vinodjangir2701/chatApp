@@ -5,6 +5,7 @@ import userRouter from './routers/auth.router.js';
 import chatRouter from './routers/chat.router.js';
 import cookieParser from 'cookie-parser';
 import { socketAuth } from "./middlewares/socketAuth.js";
+import helmet from 'helmet';
 
 
 // ---------------------------------------------------------- 
@@ -24,6 +25,7 @@ if (process.env.DNS_SERVERS) {
 
 
 const app = express();
+app.use(helmet())  
 app.use(cookieParser());
 app.use(express.json());
 app.use(cors({
@@ -39,27 +41,35 @@ app.use('/api/auth', userRouter);
 app.use('/api', chatRouter);
 
 
-
-// ---------------------------------------------------------- 
+// -------------------------------------------------------------------------------
 
 const server = http.createServer(app)
-
-const io = new Server(server, {
-  cors: {origin: process.env.CLIENT_URL, credentials: true}
-});
+const io = new Server(server, { cors: {origin: process.env.CLIENT_URL, credentials: true}});
 
 app.set("io", io);
 io.use(socketAuth);
 
+const onlineUsersList = new Map();    // connection list initiate
+
 io.on("connection", (socket) => {
   const userId = socket.user._id.toString();
-  socket.join(userId);
 
-  console.log("Socket connected:", socket.user.name, socket.id);
+  socket.join(userId);
+  onlineUsersList.set(userId, (onlineUsersList.get(userId) || 0) + 1);
+  socket.emit('onlineUsersList', [...onlineUsersList.keys()])
+  socket.broadcast.emit('userOnline', userId);
+
 
   socket.on("disconnect", (reason) => {
-    console.log("Socket disconnected:", socket.user.name, reason);
+    const count = (onlineUsersList.get(userId) || 1) -1;
+    if(count < 0) {
+      onlineUsersList.delete(userId)
+      io.emit("userOffline", userId)
+    }else{
+      onlineUsersList.set(userId, count);
+    }
   });
+  
 });
 
 server.listen(process.env.PORT || 5000, () => {
@@ -67,7 +77,8 @@ server.listen(process.env.PORT || 5000, () => {
 });
 
 
-// ---------------------------------------------------------- 
+// ------------------------------------------------------------------------------
+
 
 
 connectDB().then(() => {
